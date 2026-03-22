@@ -519,3 +519,36 @@ class TemplateManager:
         except Exception as e:
             print(f"下载导入模板失败: {e}")
             return None
+
+    def get_issue_template(self, template_id: str, issue_type: str = "问题报告") -> tuple:
+        """
+        获取报告问题的预填信息（用于打开 GitHub Issues 页面）
+
+        Returns:
+            (title, body) - GitHub Issue 的标题和内容
+        """
+        template = self.get_template(template_id)
+        if not template:
+            return None, None
+
+        title = f"[{issue_type}] {template.template_name} - {template.school or '通用'}"
+
+        body = f"""## 模板信息
+- **名称**: {template.template_name}
+- **学校**: {template.school or '未指定'}
+- **类型**: {template.template_type}
+- **版本**: {template.version}
+- **ID**: {template.template_id}
+
+## 问题描述
+（请在此描述您遇到的问题）
+
+## 建议纠正
+（如果有纠正建议，请在此填写）
+
+---
+*通过论文排版优化器提交*"""
+
+        return title, body
+
+

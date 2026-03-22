@@ -75,7 +75,12 @@ class TemplateEditorDialog(QDialog):
         export_btn = QPushButton('📤 导出模板')
         export_btn.clicked.connect(self.export_template)
         button_layout.addWidget(export_btn)
-        
+
+        report_btn = QPushButton('📝 报告问题')
+        report_btn.setStyleSheet('color: #FF9800; padding: 8px 16px;')
+        report_btn.clicked.connect(self.report_template_issue)
+        button_layout.addWidget(report_btn)
+
         delete_btn = QPushButton('🗑️ 删除')
         delete_btn.setStyleSheet('color: #f44336;')
         delete_btn.clicked.connect(self.delete_template)
@@ -688,3 +693,110 @@ class TemplateEditorDialog(QDialog):
     def get_selected_template(self):
         """获取选中的模板"""
         return self.current_template
+
+    def report_template_issue(self):
+        """报告模板问题 - 打开 GitHub Issues 页面"""
+        if not self.current_template_id:
+            QMessageBox.warning(self, '提示', '请先选择要报告的模板。')
+            return
+
+        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QGuiApplication
+
+        template = self.current_template
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f'📝 报告问题 - {template.template_name}')
+        dialog.setMinimumSize(500, 450)
+        layout = QVBoxLayout(dialog)
+
+        # 说明
+        info = QLabel(f'报告「{template.template_name}」的问题或纠正建议')
+        info.setStyleSheet('color: #666; padding: 5px;')
+        layout.addWidget(info)
+
+        # 问题类型
+        type_label = QLabel('问题类型：')
+        layout.addWidget(type_label)
+        type_combo = QComboBox()
+        type_combo.addItems([
+            '格式不正确',
+            '缺少必要元素',
+            '样式错误',
+            '内容过时',
+            '其他问题'
+        ])
+        layout.addWidget(type_combo)
+
+        # 问题描述
+        desc_label = QLabel('问题描述：')
+        layout.addWidget(desc_label)
+        desc_edit = QTextEdit()
+        desc_edit.setPlaceholderText('请详细描述问题...')
+        layout.addWidget(desc_edit)
+
+        # 纠正建议
+        fix_label = QLabel('纠正建议（可选）：')
+        layout.addWidget(fix_label)
+        fix_edit = QTextEdit()
+        fix_edit.setPlaceholderText('如果有纠正建议，请填写...')
+        layout.addWidget(fix_edit)
+
+        # 按钮
+        btn_layout = QVBoxLayout()
+        submit_btn = QPushButton('✅ 提交报告（打开 GitHub）')
+        submit_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 8px 16px;')
+
+        def on_submit():
+            desc = desc_edit.toPlainText().strip()
+            if not desc:
+                QMessageBox.warning(dialog, '提示', '请填写问题描述')
+                return
+
+            # 构建 Issue 内容
+            issue_body = f"""**问题类型**: {type_combo.currentText()}
+
+**问题描述**:
+{desc}
+"""
+            if fix_edit.toPlainText().strip():
+                issue_body += f"""
+**纠正建议**:
+{fix_edit.toPlainText().strip()}
+"""
+            issue_body += f"""
+---
+**模板信息**:
+- 名称: {template.template_name}
+- 学校: {template.school or '未指定'}
+- 类型: {template.template_type}
+- 版本: {template.version}
+- ID: {template.template_id}
+
+*通过论文排版优化器提交*"""
+
+            # 复制到剪贴板
+            clipboard = QGuiApplication.clipboard()
+            clipboard.setText(issue_body)
+
+            # 打开 GitHub Issues 页面
+            issue_url = f"https://github.com/taobaoaz/paper-formatter-templates/issues/new?title={type_combo.currentText()} - {template.template_name}&labels=template-issue"
+            QDesktopServices.openUrl(QUrl(issue_url))
+
+            QMessageBox.information(
+                dialog, '已复制到剪贴板',
+                '已将问题内容复制到剪贴板。\n'
+                '请在打开的 GitHub 页面中粘贴内容，然后提交。'
+            )
+            dialog.accept()
+
+        submit_btn.clicked.connect(on_submit)
+        btn_layout.addWidget(submit_btn)
+
+        cancel_btn = QPushButton('❌ 取消')
+        cancel_btn.clicked.connect(dialog.reject)
+        btn_layout.addWidget(cancel_btn)
+        layout.addLayout(btn_layout)
+
+        dialog.exec_()
