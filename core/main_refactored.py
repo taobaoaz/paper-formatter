@@ -307,8 +307,8 @@ class PaperFormatterMainWindow(QMainWindow):
         template_layout = QVBoxLayout(template_group)
         
         self.template_table = QTableWidget()
-        self.template_table.setColumnCount(5)
-        self.template_table.setHorizontalHeaderLabels(['名称', '类型', '描述', '创建时间', '操作'])
+        self.template_table.setColumnCount(7)
+        self.template_table.setHorizontalHeaderLabels(['名称', '类型', '学校', '标签', '描述', '创建时间', '操作'])
         self.template_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.template_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.template_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
@@ -338,6 +338,33 @@ class PaperFormatterMainWindow(QMainWindow):
         layout.addWidget(template_group)
         
         return widget
+    
+    def refresh_template_table(self):
+        """刷新模板列表"""
+        self.template_table.setRowCount(0)
+        templates = self.template_manager.templates.values()
+        
+        for template in templates:
+            row = self.template_table.rowCount()
+            self.template_table.insertRow(row)
+            
+            # 名称
+            self.template_table.setItem(row, 0, QTableWidgetItem(template.template_name))
+            # 类型
+            self.template_table.setItem(row, 1, QTableWidgetItem(template.template_type))
+            # 学校
+            self.template_table.setItem(row, 2, QTableWidgetItem(template.school or '-'))
+            # 标签
+            self.template_table.setItem(row, 3, QTableWidgetItem(', '.join(template.tags) if template.tags else '-'))
+            # 描述
+            self.template_table.setItem(row, 4, QTableWidgetItem(template.description or '-'))
+            # 创建时间
+            self.template_table.setItem(row, 5, QTableWidgetItem(template.created_at[:10] if template.created_at else '-'))
+            # 操作
+            self.template_table.setCellWidget(row, 6, QLabel('右键删除'))
+        
+        # 设置行高
+        self.template_table.resizeRowsToContents()
     
     def create_format_tab(self) -> QWidget:
         """创建文档格式化标签"""
@@ -707,24 +734,124 @@ class PaperFormatterMainWindow(QMainWindow):
             self.statusBar().showMessage('封面配置已更新')
     
     def on_template_upload(self):
-        """上传模板"""
+        """上传模板 - 智能识别标准论文格式"""
         filepath, _ = QFileDialog.getOpenFileName(
             self,
-            '选择模板文件',
+            '选择标准论文文件（系统将自动识别格式）',
             '',
             'Word 文档 (*.docx);;所有文件 (*.*)'
         )
         if filepath:
             try:
-                template = self.template_manager.import_template(filepath)
-                if template:
-                    self.refresh_template_table()
-                    QMessageBox.information(self, '成功', f'模板 "{template.name}" 上传成功！')
-                    self.main_tabs.setCurrentIndex(1)  # 切换到模板管理标签
+                ext = os.path.splitext(filepath)[1].lower()
+                if ext == '.docx':
+                    # docx 文件：智能识别格式
+                    result = self._smart_create_template_from_docx(filepath)
+                    if result:
+                        self.refresh_template_table()
+                        self.main_tabs.setCurrentIndex(1)
                 else:
-                    QMessageBox.warning(self, '失败', '模板上传失败，请检查文件格式。')
+                    # 其他文件：导入模板
+                    template = self.template_manager.import_template(filepath)
+                    if template:
+                        self.refresh_template_table()
+                        QMessageBox.information(self, '成功', f'模板 "{template.template_name}" 上传成功！')
+                        self.main_tabs.setCurrentIndex(1)
+                    else:
+                        QMessageBox.warning(self, '失败', '模板上传失败，请检查文件格式。')
             except Exception as e:
                 QMessageBox.critical(self, '错误', f'上传失败：{e}')
+    
+    def _smart_create_template_from_docx(self, filepath: str):
+        """从标准论文智能创建模板"""
+        from PyQt5.QtWidgets import QInputDialog, QDialog, QVBoxLayout, QLabel, QComboBox, QPushButton, QTextEdit
+        
+        filename = os.path.basename(filepath)
+        template_name = os.path.splitext(filename)[0]
+        
+        # 自动提取学校
+        school = self.template_manager._extract_school_from_filename(template_name)
+        
+        # 自动识别模板类型
+        template_type = "自定义"
+        if any(k in template_name for k in ['博士', '硕士', '学位']):
+            template_type = "学位论文"
+        elif any(k in template_name for k in ['期刊', '会议', '论文']):
+            template_type = "期刊论文"
+        
+        # 弹出确认对话框
+        dialog = QDialog(self)
+        dialog.setWindowTitle('📄 智能识别模板')
+        dialog.setMinimumSize(500, 400)
+        layout = QVBoxLayout(dialog)
+        
+        # 信息显示
+        info = QLabel(f'从「{filename}」识别到以下信息：')
+        info.setStyleSheet('font-size: 14px; font-weight: bold;')
+        layout.addWidget(info)
+        
+        # 模板名称
+        name_label = QLabel('模板名称：')
+        name_input = QTextEdit()
+        name_input.setMaximumHeight(40)
+        name_input.setPlainText(template_name)
+        layout.addWidget(name_label)
+        layout.addWidget(name_input)
+        
+        # 学校
+        school_label = QLabel(f'学校（自动识别）：{school or "未识别"}')
+        layout.addWidget(school_label)
+        school_input = QInputDialog.getText(self, '学校', '请输入学校名称：', text=school)
+        
+        # 类型选择
+        type_label = QLabel('模板类型：')
+        type_combo = QComboBox()
+        type_combo.addItems(['自定义', '期刊论文', '学位论文', '会议论文'])
+        if template_type != '自定义':
+            type_combo.setCurrentText(template_type)
+        layout.addWidget(type_label)
+        layout.addWidget(type_combo)
+        
+        # 确认/取消
+        btn_layout = QVBoxLayout()
+        confirm_btn = QPushButton('✅ 确认创建模板')
+        confirm_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 10px;')
+        confirm_btn.clicked.connect(dialog.accept)
+        btn_layout.addWidget(confirm_btn)
+        
+        cancel_btn = QPushButton('❌ 取消')
+        cancel_btn.clicked.connect(dialog.reject)
+        btn_layout.addWidget(cancel_btn)
+        
+        layout.addLayout(btn_layout)
+        
+        if dialog.exec_() != QDialog.Accepted:
+            return None
+        
+        # 获取用户输入
+        final_name = name_input.toPlainText().strip() or template_name
+        final_school = school_input[0].strip() if school_input[1] else school
+        
+        # 创建模板
+        template = self.template_manager.create_template_from_docx(
+            filepath,
+            template_name=final_name,
+            template_type=type_combo.currentText(),
+            school=final_school
+        )
+        
+        if template:
+            QMessageBox.information(
+                self, '成功', 
+                f'模板「{template.template_name}」创建成功！\n\n'
+                f'学校：{template.school or "未指定"}\n'
+                f'类型：{template.template_type}\n\n'
+                f'已自动提取 {len(template.rules.get("format_details", []))} 种格式样式。'
+            )
+            return template
+        else:
+            QMessageBox.warning(self, '失败', '模板创建失败，请检查文件格式。')
+            return None
     
     def on_add_template(self):
         """新建模板"""
@@ -746,16 +873,24 @@ class PaperFormatterMainWindow(QMainWindow):
             self,
             '导入模板',
             '',
-            'Word 文档 (*.docx);;所有文件 (*.*)'
+            'Word 文档 (*.docx);;JSON 模板 (*.json);;所有文件 (*.*)'
         )
         if filepath:
             try:
-                template = self.template_manager.import_template(filepath)
-                if template:
-                    self.refresh_template_table()
-                    QMessageBox.information(self, '成功', f'模板 "{template.name}" 导入成功！')
+                ext = os.path.splitext(filepath)[1].lower()
+                if ext == '.docx':
+                    # docx 文件：智能识别格式
+                    template = self._smart_create_template_from_docx(filepath)
+                    if template:
+                        self.refresh_template_table()
                 else:
-                    QMessageBox.warning(self, '失败', '模板导入失败，请检查文件格式。')
+                    # JSON 文件：直接导入
+                    template = self.template_manager.import_template(filepath)
+                    if template:
+                        self.refresh_template_table()
+                        QMessageBox.information(self, '成功', f'模板 "{template.template_name}" 导入成功！')
+                    else:
+                        QMessageBox.warning(self, '失败', '模板导入失败，请检查文件格式。')
             except Exception as e:
                 QMessageBox.critical(self, '错误', f'导入失败：{e}')
     

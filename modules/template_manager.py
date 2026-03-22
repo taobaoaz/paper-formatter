@@ -19,9 +19,14 @@ class TemplateRule:
 class Template:
     template_id: str
     template_name: str
-    template_type: str
+    template_type: str  # 期刊论文/学位论文/自定义
     description: str
     rules: Dict[str, Any]
+    school: str = ""  # 学校/机构
+    tags: List[str] = field(default_factory=list)  # 标签
+    version: str = "1.0"  # 版本号
+    author: str = ""  # 作者/来源
+    source_file: str = ""  # 原始文件路径
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
     
@@ -36,6 +41,11 @@ class Template:
             template_type=data.get('template_type', '自定义'),
             description=data.get('description', ''),
             rules=data.get('rules', {}),
+            school=data.get('school', ''),
+            tags=data.get('tags', []),
+            version=data.get('version', '1.0'),
+            author=data.get('author', ''),
+            source_file=data.get('source_file', ''),
             created_at=data.get('created_at', datetime.now().isoformat()),
             updated_at=data.get('updated_at', datetime.now().isoformat())
         )
@@ -354,3 +364,81 @@ class TemplateManager:
         except Exception as e:
             print(f"导入模板失败: {e}")
             return None
+    
+    def create_template_from_docx(self, file_path: str, template_name: str = None, 
+                                   template_type: str = "自定义", school: str = "",
+                                   tags: List[str] = None) -> Optional[Template]:
+        """
+        从标准论文 docx 文件提取格式，生成模板
+        
+        Args:
+            file_path: 标准论文 docx 文件路径
+            template_name: 模板名称（默认从文件名提取）
+            template_type: 模板类型
+            school: 学校/机构
+            tags: 标签列表
+        
+        Returns:
+            生成的 Template 对象，或 None
+        """
+        try:
+            from word_format_extractor import extract_format_from_docx
+            
+            # 提取格式
+            format_info, format_list = extract_format_from_docx(file_path)
+            
+            # 生成模板名
+            if not template_name:
+                template_name = os.path.splitext(os.path.basename(file_path))[0]
+            
+            # 自动识别学校（从文件名或内容）
+            if not school:
+                school = self._extract_school_from_filename(template_name)
+            
+            # 生成 template_id
+            template_id = f"extracted_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            
+            # 构建规则
+            rules = {
+                'format_info': format_info,
+                'format_details': [asdict(f) for f in format_list],
+                'extracted_from': file_path
+            }
+            
+            # 创建模板
+            template = Template(
+                template_id=template_id,
+                template_name=template_name,
+                template_type=template_type,
+                school=school,
+                tags=tags or [],
+                description=f"从「{template_name}」自动提取的格式模板",
+                rules=rules,
+                source_file=file_path
+            )
+            
+            self.add_template(template)
+            return template
+            
+        except Exception as e:
+            print(f"从 docx 创建模板失败: {e}")
+            return None
+    
+    def _extract_school_from_filename(self, filename: str) -> str:
+        """从文件名中提取学校名"""
+        # 常见学校名
+        schools = [
+            '清华大学', '北京大学', '浙江大学', '复旦大学', '上海交通大学',
+            '南京大学', '武汉大学', '华中科技大学', '中山大学', '西安交通大学',
+            '哈尔滨工业大学', '北京航空航天大学', '同济大学', '天津大学', '东南大学',
+            '北京理工大学', '中国人民大学', '南开大学', '厦门大学', '山东大学',
+            '中南大学', '湖南大学', '国防科技大学', '电子科技大学', '四川大学',
+            '重庆大学', '大连理工大学', '东北大学', '吉林大学', '兰州大学'
+        ]
+        
+        for school in schools:
+            if school in filename:
+                return school
+        
+        # 提取可能的城市名作为学校
+        return ""
