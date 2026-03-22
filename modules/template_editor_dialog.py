@@ -11,6 +11,8 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt
 from template_manager import TemplateManager, Template
 import os
+import json
+import requests
 
 
 class TemplateEditorDialog(QDialog):
@@ -22,9 +24,90 @@ class TemplateEditorDialog(QDialog):
         self.setMinimumSize(900, 650)
         
         self.template_manager = TemplateManager()
-        
+
         self.init_ui()
         self.load_templates()
+
+    def _get_config_path(self):
+        """获取配置文件路径"""
+        config_dir = os.path.join(os.path.expanduser("~"), ".paper_formatter")
+        os.makedirs(config_dir, exist_ok=True)
+        return os.path.join(config_dir, "config.json")
+
+    def _get_saved_token(self):
+        """获取保存的 Token"""
+        try:
+            config_path = self._get_config_path()
+            if os.path.exists(config_path):
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    return config.get('github_token', '')
+        except:
+            pass
+        return ''
+
+    def _save_token(self, token):
+        """保存 Token"""
+        try:
+            config_path = self._get_config_path()
+            config = {}
+            if os.path.exists(config_path):
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+            config['github_token'] = token
+            with open(config_path, 'w', encoding='utf-8') as f:
+                json.dump(config, f, ensure_ascii=False, indent=2)
+            QMessageBox.information(self, '成功', 'Token 已保存！')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'保存失败：{e}')
+
+    def _submit_to_github(self, template_name, school, issue_body, token):
+        """后台提交到 GitHub"""
+        from PyQt5.QtWidgets import QMessageBox
+        try:
+            headers = {
+                "Authorization": f"token {token}",
+                "Accept": "application/vnd.github.v3+json",
+                "Content-Type": "application/json"
+            }
+            data = {
+                "title": f"[模板提交] {template_name} - {school}",
+                "body": issue_body,
+                "labels": ["template-submission"]
+            }
+
+            response = requests.post(
+                "https://api.github.com/repos/taobaoaz/paper-formatter-templates/issues",
+                json=data,
+                headers=headers,
+                timeout=30
+            )
+
+            if response.status_code == 201:
+                QMessageBox.information(
+                    self,
+                    '✅ 提交成功',
+                    f'模板「{template_name}」已成功提交！\n\n'
+                    '管理员审核后会决定是否合并到仓库。'
+                )
+            elif response.status_code == 401:
+                QMessageBox.warning(
+                    self,
+                    '❌ Token 无效',
+                    'GitHub Token 无效，请检查后重新设置。'
+                )
+            else:
+                QMessageBox.warning(
+                    self,
+                    '❌ 提交失败',
+                    f'提交失败，状态码：{response.status_code}\n'
+                    f'请稍后重试或检查 Token 权限。'
+                )
+
+        except requests.exceptions.RequestException as e:
+            QMessageBox.critical(self, '❌ 网络错误', f'网络请求失败：{e}')
+        except Exception as e:
+            QMessageBox.critical(self, '❌ 错误', f'提交失败：{e}')
     
     def init_ui(self):
         """初始化界面"""
@@ -36,6 +119,21 @@ class TemplateEditorDialog(QDialog):
         info_label = QLabel('💡 提示：上传标准论文文件，系统将自动识别格式并生成模板')
         info_label.setStyleSheet('color: #666; padding: 5px; background-color: #f5f5f5; border-radius: 5px;')
         layout.addWidget(info_label)
+
+        # 设置 GitHub Token
+        settings_layout = QHBoxLayout()
+        token_edit = QLineEdit()
+        token_edit.setPlaceholderText('GitHub Token（用于自动提交模板）')
+        token_edit.setText(self._get_saved_token())
+        token_edit.setEchoMode(QLineEdit.Password)
+        token_edit.setMinimumWidth(300)
+        settings_layout.addWidget(QLabel('🔑 Token:'))
+        settings_layout.addWidget(token_edit, 1)
+        save_token_btn = QPushButton('💾 保存')
+        save_token_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 5px 10px;')
+        save_token_btn.clicked.connect(lambda: self._save_token(token_edit.text()))
+        settings_layout.addWidget(save_token_btn)
+        layout.addLayout(settings_layout)
         
         # 创建左右分栏
         main_layout = QHBoxLayout()
@@ -827,7 +925,7 @@ class TemplateEditorDialog(QDialog):
 
         # 按钮
         btn_layout = QVBoxLayout()
-        submit_btn = QPushButton('✅ 提交模板（打开 GitHub）')
+        submit_btn = QPushButton('✅ 后台提交模板')
         submit_btn.setStyleSheet('background-color: #9C27B0; color: white; padding: 10px 16px;')
 
         def on_submit():
@@ -875,21 +973,15 @@ class TemplateEditorDialog(QDialog):
 ---
 *通过论文排版优化器提交*"""
 
-            # 复制到剪贴板
-            clipboard = QGuiApplication.clipboard()
-            clipboard.setText(issue_body)
+            # 获取 Token
+            token = self._get_saved_token()
+            if not token:
+                QMessageBox.warning(dialog, '提示', '请先在顶部设置 GitHub Token')
+                return
 
-            # 打开 GitHub Issues 页面
-            issue_url = f"https://github.com/taobaoaz/paper-formatter-templates/issues/new?title=[模板提交] {template.template_name} - {school}&labels=template-submission"
-            QDesktopServices.openUrl(QUrl(issue_url))
-
-            QMessageBox.information(
-                dialog, '已复制到剪贴板',
-                '已将模板内容复制到剪贴板。\n'
-                '请在打开的 GitHub 页面中粘贴内容，然后提交。\n'
-                '管理员审核后会将模板合并到仓库。'
-            )
-            dialog.accept()
+            # 后台提交
+            dialog.reject()
+            self._submit_to_github(template.template_name, school, issue_body, token)
 
         submit_btn.clicked.connect(on_submit)
         btn_layout.addWidget(submit_btn)
