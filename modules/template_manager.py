@@ -450,6 +450,72 @@ class TemplateManager:
         for school in schools:
             if school in filename:
                 return school
-        
+
         # 提取可能的城市名作为学校
         return ""
+
+    def fetch_remote_templates(self, repo_url: str = "https://api.github.com/repos/taobaoaz/paper-formatter-templates/contents/templates") -> List[Dict[str, Any]]:
+        """
+        从 GitHub 模板仓库获取模板列表
+
+        Args:
+            repo_url: GitHub API 路径
+
+        Returns:
+            模板信息列表
+        """
+        try:
+            import requests
+            response = requests.get(repo_url, timeout=30)
+            if response.status_code == 200:
+                contents = response.json()
+                templates = []
+                for item in contents:
+                    if item['type'] == 'file' and item['name'].endswith('.json'):
+                        # 获取文件内容
+                        raw_url = item['download_url']
+                        file_response = requests.get(raw_url, timeout=30)
+                        if file_response.status_code == 200:
+                            try:
+                                template_data = file_response.json()
+                                templates.append({
+                                    'name': template_data.get('template_name', item['name']),
+                                    'school': template_data.get('school', ''),
+                                    'type': template_data.get('template_type', '自定义'),
+                                    'tags': template_data.get('tags', []),
+                                    'download_url': raw_url,
+                                    'source': template_data.get('source', '')
+                                })
+                            except:
+                                pass
+                return templates
+            return []
+        except Exception as e:
+            print(f"获取远程模板失败: {e}")
+            return []
+
+    def download_and_import_template(self, download_url: str, template_name: str = None) -> Optional[Template]:
+        """
+        从 URL 下载并导入模板
+
+        Args:
+            download_url: 模板文件下载 URL
+            template_name: 模板名称
+
+        Returns:
+            导入的 Template 对象
+        """
+        try:
+            import requests
+            response = requests.get(download_url, timeout=30)
+            if response.status_code == 200:
+                template_data = response.json()
+                template = Template.from_dict(template_data)
+                # 生成新 ID 避免冲突
+                template.template_id = f"github_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+                self.add_template(template)
+                return template
+            return None
+        except Exception as e:
+            print(f"下载导入模板失败: {e}")
+            return None

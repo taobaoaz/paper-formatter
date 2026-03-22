@@ -58,7 +58,12 @@ class TemplateEditorDialog(QDialog):
         upload_docx_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 8px 16px;')
         upload_docx_btn.clicked.connect(self.upload_docx_smart)
         button_layout.addWidget(upload_docx_btn)
-        
+
+        download_btn = QPushButton('📥 下载模板')
+        download_btn.setStyleSheet('background-color: #2196F3; color: white; padding: 8px 16px;')
+        download_btn.clicked.connect(self.download_from_repository)
+        button_layout.addWidget(download_btn)
+
         new_btn = QPushButton('➕ 新建空模板')
         new_btn.clicked.connect(self.create_new_template)
         button_layout.addWidget(new_btn)
@@ -474,7 +479,119 @@ class TemplateEditorDialog(QDialog):
         
         self.name_edit.setFocus()
         self.name_edit.selectAll()
-    
+
+    def download_from_repository(self):
+        """从模板仓库下载"""
+        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QListWidget, QProgressBar, QMessageBox
+        from PyQt5.QtCore import Qt
+
+        # 创建下载对话框
+        dialog = QDialog(self)
+        dialog.setWindowTitle('📥 从模板仓库下载')
+        dialog.setMinimumSize(600, 450)
+
+        layout = QVBoxLayout(dialog)
+
+        # 说明
+        info = QLabel('从 GitHub 模板仓库下载格式模板（来源：paper-formatter-templates）')
+        info.setStyleSheet('color: #666; padding: 5px;')
+        layout.addWidget(info)
+
+        # 模板列表
+        list_label = QLabel('可用模板：')
+        layout.addWidget(list_label)
+
+        template_list = QListWidget()
+        layout.addWidget(template_list)
+
+        # 进度条
+        progress = QProgressBar()
+        progress.setVisible(False)
+        layout.addWidget(progress)
+
+        # 状态标签
+        status_label = QLabel()
+        status_label.setStyleSheet('color: #666; font-size: 12px;')
+        layout.addWidget(status_label)
+
+        # 按钮
+        btn_layout = QVBoxLayout()
+        download_btn = QPushButton('⬇️ 下载选中模板')
+        download_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 8px;')
+
+        def on_download():
+            current = template_list.currentItem()
+            if not current:
+                QMessageBox.warning(dialog, '提示', '请先选择一个模板')
+                return
+
+            data = current.data(Qt.UserRole)
+            if not data:
+                return
+
+            progress.setVisible(True)
+            progress.setRange(0, 0)
+            status_label.setText(f'正在下载: {data["name"]}...')
+            dialog.repaint()
+
+            try:
+                template = self.template_manager.download_and_import_template(
+                    data['download_url'],
+                    data['name']
+                )
+                progress.setRange(0, 1)
+                progress.setVisible(False)
+
+                if template:
+                    self.load_templates()
+                    QMessageBox.information(dialog, '成功', f'模板「{template.template_name}」下载成功！')
+                    status_label.setText(f'✓ 已下载: {template.template_name}')
+                else:
+                    QMessageBox.warning(dialog, '失败', '模板下载失败')
+            except Exception as e:
+                progress.setVisible(False)
+                QMessageBox.critical(dialog, '错误', f'下载失败：{e}')
+
+        download_btn.clicked.connect(on_download)
+        btn_layout.addWidget(download_btn)
+
+        close_btn = QPushButton('❌ 关闭')
+        close_btn.clicked.connect(dialog.accept)
+        btn_layout.addWidget(close_btn)
+        layout.addLayout(btn_layout)
+
+        # 加载模板列表
+        def load_remote_templates():
+            status_label.setText('正在获取模板列表...')
+            progress.setVisible(True)
+            progress.setRange(0, 0)
+            dialog.repaint()
+
+            templates = self.template_manager.fetch_remote_templates()
+
+            progress.setVisible(False)
+
+            if templates:
+                for t in templates:
+                    item_text = f"{t['name']}"
+                    if t.get('school'):
+                        item_text += f" [{t['school']}]"
+                    item_text += f" ({t.get('type', '自定义')})"
+                    if t.get('tags'):
+                        item_text += f" {' '.join(['#'+tag for tag in t['tags'][:3]])}"
+
+                    item = QListWidgetItem(item_text)
+                    item.setData(Qt.UserRole, t)
+                    template_list.addItem(item)
+
+                status_label.setText(f'共 {len(templates)} 个模板')
+            else:
+                status_label.setText('获取失败，请检查网络连接')
+
+        load_remote_templates()
+
+        dialog.exec_()
+
     def import_template(self):
         """导入模板（JSON文件）"""
         file_path, _ = QFileDialog.getOpenFileName(
