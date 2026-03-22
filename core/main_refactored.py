@@ -708,19 +708,84 @@ class PaperFormatterMainWindow(QMainWindow):
     
     def on_template_upload(self):
         """上传模板"""
-        QMessageBox.information(self, '提示', '模板上传功能开发中...')
+        filepath, _ = QFileDialog.getOpenFileName(
+            self,
+            '选择模板文件',
+            '',
+            'Word 文档 (*.docx);;所有文件 (*.*)'
+        )
+        if filepath:
+            try:
+                template = self.template_manager.import_template(filepath)
+                if template:
+                    self.refresh_template_table()
+                    QMessageBox.information(self, '成功', f'模板 "{template.name}" 上传成功！')
+                    self.main_tabs.setCurrentIndex(1)  # 切换到模板管理标签
+                else:
+                    QMessageBox.warning(self, '失败', '模板上传失败，请检查文件格式。')
+            except Exception as e:
+                QMessageBox.critical(self, '错误', f'上传失败：{e}')
     
     def on_add_template(self):
-        """添加模板"""
-        QMessageBox.information(self, '提示', '添加模板功能开发中...')
+        """新建模板"""
+        try:
+            from template_editor_dialog import TemplateEditorDialog
+            dialog = TemplateEditorDialog(self)
+            if dialog.exec_() == QDialog.Accepted:
+                template = dialog.get_template()
+                if template:
+                    self.template_manager.add_template(template)
+                    self.refresh_template_table()
+                    QMessageBox.information(self, '成功', '模板创建成功！')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'创建模板失败：{e}')
     
     def on_import_template(self):
         """导入模板"""
-        QMessageBox.information(self, '提示', '导入模板功能开发中...')
+        filepath, _ = QFileDialog.getOpenFileName(
+            self,
+            '导入模板',
+            '',
+            'Word 文档 (*.docx);;所有文件 (*.*)'
+        )
+        if filepath:
+            try:
+                template = self.template_manager.import_template(filepath)
+                if template:
+                    self.refresh_template_table()
+                    QMessageBox.information(self, '成功', f'模板 "{template.name}" 导入成功！')
+                else:
+                    QMessageBox.warning(self, '失败', '模板导入失败，请检查文件格式。')
+            except Exception as e:
+                QMessageBox.critical(self, '错误', f'导入失败：{e}')
     
     def on_export_template(self):
         """导出模板"""
-        QMessageBox.information(self, '提示', '导出模板功能开发中...')
+        current_row = self.template_table.currentRow()
+        if current_row < 0:
+            QMessageBox.warning(self, '提示', '请先选择要导出的模板。')
+            return
+        
+        template_id = self.template_table.item(current_row, 0).data(Qt.UserRole)
+        template = self.template_manager.get_template(template_id)
+        if not template:
+            QMessageBox.warning(self, '提示', '未找到选中的模板。')
+            return
+        
+        save_path, _ = QFileDialog.getSaveFileName(
+            self,
+            '导出模板',
+            f'{template.name}.docx',
+            'Word 文档 (*.docx)'
+        )
+        if save_path:
+            try:
+                if self.template_manager.export_template(template_id, save_path):
+                    QMessageBox.information(self, '成功', f'模板已导出至：{save_path}')
+                else:
+                    QMessageBox.warning(self, '失败', '模板导出失败。')
+            except Exception as e:
+                QMessageBox.critical(self, '错误', f'导出失败：{e}')
     
     def on_check_update(self):
         """检查更新"""
