@@ -64,6 +64,11 @@ class TemplateEditorDialog(QDialog):
         download_btn.clicked.connect(self.download_from_repository)
         button_layout.addWidget(download_btn)
 
+        submit_template_btn = QPushButton('📤 提交模板')
+        submit_template_btn.setStyleSheet('background-color: #9C27B0; color: white; padding: 8px 16px;')
+        submit_template_btn.clicked.connect(self.submit_template_to_repo)
+        button_layout.addWidget(submit_template_btn)
+
         new_btn = QPushButton('➕ 新建空模板')
         new_btn.clicked.connect(self.create_new_template)
         button_layout.addWidget(new_btn)
@@ -693,6 +698,144 @@ class TemplateEditorDialog(QDialog):
     def get_selected_template(self):
         """获取选中的模板"""
         return self.current_template
+
+    def submit_template_to_repo(self):
+        """提交模板到 GitHub 仓库"""
+        if not self.current_template_id:
+            QMessageBox.warning(self, '提示', '请先选择要提交的模板。')
+            return
+
+        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QLineEdit
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QGuiApplication
+
+        template = self.current_template
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f'📤 提交模板 - {template.template_name}')
+        dialog.setMinimumSize(550, 500)
+        layout = QVBoxLayout(dialog)
+
+        # 说明
+        info = QLabel(f'将「{template.template_name}」提交到 GitHub 模板仓库')
+        info.setStyleSheet('color: #666; padding: 5px;')
+        layout.addWidget(info)
+
+        # 学校名称
+        school_label = QLabel('学校名称：')
+        layout.addWidget(school_label)
+        school_edit = QLineEdit()
+        school_edit.setText(template.school or '')
+        school_edit.setPlaceholderText('例如：清华大学')
+        layout.addWidget(school_edit)
+
+        # 模板类型
+        type_label = QLabel('模板类型：')
+        layout.addWidget(type_label)
+        type_combo = QComboBox()
+        type_combo.addItems(['学位论文', '期刊论文', '会议论文', '其他'])
+        if template.template_type in ['学位论文', '期刊论文', '会议论文', '其他']:
+            type_combo.setCurrentText(template.template_type)
+        layout.addWidget(type_combo)
+
+        # 适用层次
+        level_label = QLabel('适用层次（可多选）：')
+        layout.addWidget(level_label)
+        level_edit = QLineEdit()
+        level_edit.setPlaceholderText('例如：本科,硕士,博士')
+        layout.addWidget(level_edit)
+
+        # 来源说明
+        source_label = QLabel('模板来源：')
+        layout.addWidget(source_label)
+        source_edit = QTextEdit()
+        source_edit.setMaximumHeight(60)
+        source_edit.setPlaceholderText('请说明模板的来源（如：学校官方发布、个人整理等）...')
+        layout.addWidget(source_edit)
+
+        # 提交说明
+        note_label = QLabel('提交说明：')
+        layout.addWidget(note_label)
+        note_edit = QTextEdit()
+        note_edit.setMaximumHeight(80)
+        note_edit.setPlaceholderText('请说明模板的特点或注意事项...')
+        layout.addWidget(note_edit)
+
+        # 按钮
+        btn_layout = QVBoxLayout()
+        submit_btn = QPushButton('✅ 提交模板（打开 GitHub）')
+        submit_btn.setStyleSheet('background-color: #9C27B0; color: white; padding: 10px 16px;')
+
+        def on_submit():
+            school = school_edit.text().strip()
+            if not school:
+                QMessageBox.warning(dialog, '提示', '请填写学校名称')
+                return
+
+            desc = note_edit.toPlainText().strip() or '用户提交'
+
+            # 构建提交内容
+            template_json = {
+                "template_id": template.template_id,
+                "template_name": template.template_name,
+                "school": school,
+                "template_type": type_combo.currentText(),
+                "level": [l.strip() for l in level_edit.text().split(',') if l.strip()],
+                "tags": template.tags or [],
+                "version": template.version,
+                "author": template.author or '用户提交',
+                "source": source_edit.toPlainText().strip(),
+                "description": desc,
+                "rules": template.rules,
+                "source_file": template.source_file
+            }
+
+            import json
+            issue_body = f"""## 模板提交
+
+### 模板信息
+- **名称**: {template.template_name}
+- **学校**: {school}
+- **类型**: {type_combo.currentText()}
+- **层次**: {level_edit.text() or '未指定'}
+- **来源**: {source_edit.toPlainText().strip() or '用户提交'}
+
+### 说明
+{desc}
+
+### 模板 JSON
+```json
+{json.dumps(template_json, ensure_ascii=False, indent=2)}
+```
+
+---
+*通过论文排版优化器提交*"""
+
+            # 复制到剪贴板
+            clipboard = QGuiApplication.clipboard()
+            clipboard.setText(issue_body)
+
+            # 打开 GitHub Issues 页面
+            issue_url = f"https://github.com/taobaoaz/paper-formatter-templates/issues/new?title=[模板提交] {template.template_name} - {school}&labels=template-submission"
+            QDesktopServices.openUrl(QUrl(issue_url))
+
+            QMessageBox.information(
+                dialog, '已复制到剪贴板',
+                '已将模板内容复制到剪贴板。\n'
+                '请在打开的 GitHub 页面中粘贴内容，然后提交。\n'
+                '管理员审核后会将模板合并到仓库。'
+            )
+            dialog.accept()
+
+        submit_btn.clicked.connect(on_submit)
+        btn_layout.addWidget(submit_btn)
+
+        cancel_btn = QPushButton('❌ 取消')
+        cancel_btn.clicked.connect(dialog.reject)
+        btn_layout.addWidget(cancel_btn)
+        layout.addLayout(btn_layout)
+
+        dialog.exec_()
 
     def report_template_issue(self):
         """报告模板问题 - 打开 GitHub Issues 页面"""
