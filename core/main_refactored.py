@@ -320,17 +320,15 @@ class PaperFormatterMainWindow(QMainWindow):
         # 模板操作按钮
         btn_layout = QHBoxLayout()
         
-        add_template_btn = QPushButton('➕ 新建模板')
-        add_template_btn.clicked.connect(self.on_add_template)
-        btn_layout.addWidget(add_template_btn)
+        manage_template_btn = QPushButton('📝 模板管理')
+        manage_template_btn.setStyleSheet('background-color: #667eea; color: white; padding: 5px 15px;')
+        manage_template_btn.clicked.connect(self.on_add_template)
+        btn_layout.addWidget(manage_template_btn)
         
-        import_template_btn = QPushButton('📥 导入模板')
-        import_template_btn.clicked.connect(self.on_import_template)
-        btn_layout.addWidget(import_template_btn)
-        
-        export_template_btn = QPushButton('📤 导出模板')
-        export_template_btn.clicked.connect(self.on_export_template)
-        btn_layout.addWidget(export_template_btn)
+        upload_docx_btn = QPushButton('📄 上传论文(智能识别)')
+        upload_docx_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 5px 15px;')
+        upload_docx_btn.clicked.connect(self.on_template_upload)
+        btn_layout.addWidget(upload_docx_btn)
         
         btn_layout.addStretch()
         template_layout.addLayout(btn_layout)
@@ -854,18 +852,14 @@ class PaperFormatterMainWindow(QMainWindow):
             return None
     
     def on_add_template(self):
-        """新建模板"""
+        """打开模板管理对话框"""
         try:
             from template_editor_dialog import TemplateEditorDialog
             dialog = TemplateEditorDialog(self)
-            if dialog.exec_() == QDialog.Accepted:
-                template = dialog.get_template()
-                if template:
-                    self.template_manager.add_template(template)
-                    self.refresh_template_table()
-                    QMessageBox.information(self, '成功', '模板创建成功！')
+            dialog.exec_()
+            self.refresh_template_table()
         except Exception as e:
-            QMessageBox.critical(self, '错误', f'创建模板失败：{e}')
+            QMessageBox.critical(self, '错误', f'打开模板管理器失败：{e}')
     
     def on_import_template(self):
         """导入模板"""

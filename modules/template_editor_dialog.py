@@ -1,27 +1,27 @@
 """
-模板编辑对话框
-Template Editor Dialog
+模板编辑对话框（重构版）
+使用 TemplateManager 替代 TemplateEditor
+集成智能 docx 格式识别
 """
 
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QListWidget, QListWidgetItem, QFileDialog, QMessageBox,
                              QGroupBox, QFormLayout, QLineEdit, QTextEdit, QComboBox,
-                             QTabWidget, QWidget)
+                             QTabWidget, QWidget, QInputDialog, QProgressDialog)
 from PyQt5.QtCore import Qt
-from template_editor import TemplateEditor
+from template_manager import TemplateManager, Template
+import os
 
 
 class TemplateEditorDialog(QDialog):
-    """模板编辑对话框"""
+    """模板编辑对话框（基于 TemplateManager）"""
     
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('模板管理')
-        self.setMinimumSize(800, 600)
+        self.setWindowTitle('📝 模板管理')
+        self.setMinimumSize(900, 650)
         
-        self.editor = TemplateEditor()
-        self.current_template_id = None
-        self.current_template_data = None
+        self.template_manager = TemplateManager()
         
         self.init_ui()
         self.load_templates()
@@ -31,6 +31,11 @@ class TemplateEditorDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
         layout.setContentsMargins(15, 15, 15, 15)
+        
+        # 顶部说明
+        info_label = QLabel('💡 提示：上传标准论文文件，系统将自动识别格式并生成模板')
+        info_label.setStyleSheet('color: #666; padding: 5px; background-color: #f5f5f5; border-radius: 5px;')
+        layout.addWidget(info_label)
         
         # 创建左右分栏
         main_layout = QHBoxLayout()
@@ -49,7 +54,12 @@ class TemplateEditorDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addStretch()
         
-        new_btn = QPushButton('➕ 新建模板')
+        upload_docx_btn = QPushButton('📄 上传论文(智能识别)')
+        upload_docx_btn.setStyleSheet('background-color: #4CAF50; color: white; padding: 8px 16px;')
+        upload_docx_btn.clicked.connect(self.upload_docx_smart)
+        button_layout.addWidget(upload_docx_btn)
+        
+        new_btn = QPushButton('➕ 新建空模板')
         new_btn.clicked.connect(self.create_new_template)
         button_layout.addWidget(new_btn)
         
@@ -61,12 +71,13 @@ class TemplateEditorDialog(QDialog):
         export_btn.clicked.connect(self.export_template)
         button_layout.addWidget(export_btn)
         
-        delete_btn = QPushButton('🗑️ 删除模板')
+        delete_btn = QPushButton('🗑️ 删除')
+        delete_btn.setStyleSheet('color: #f44336;')
         delete_btn.clicked.connect(self.delete_template)
         button_layout.addWidget(delete_btn)
         
         close_btn = QPushButton('❌ 关闭')
-        close_btn.clicked.connect(self.reject)
+        close_btn.clicked.connect(self.accept)
         button_layout.addWidget(close_btn)
         
         layout.addLayout(button_layout)
@@ -77,12 +88,38 @@ class TemplateEditorDialog(QDialog):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         
+        # 搜索框
+        self.search_edit = QLineEdit()
+        self.search_edit.setPlaceholderText('🔍 搜索模板...')
+        self.search_edit.textChanged.connect(self.filter_templates)
+        layout.addWidget(self.search_edit)
+        
+        # 筛选下拉框
+        filter_layout = QHBoxLayout()
+        self.type_filter = QComboBox()
+        self.type_filter.addItems(['全部类型', '学位论文', '期刊论文', '会议论文', '自定义'])
+        self.type_filter.currentTextChanged.connect(self.filter_templates)
+        filter_layout.addWidget(QLabel('类型:'))
+        filter_layout.addWidget(self.type_filter)
+        filter_layout.addStretch()
+        layout.addLayout(filter_layout)
+        
+        self.school_filter = QComboBox()
+        self.school_filter.addItem('全部学校')
+        self.school_filter.currentTextChanged.connect(self.filter_templates)
+        filter_layout2 = QHBoxLayout()
+        filter_layout2.addWidget(QLabel('学校:'))
+        filter_layout2.addWidget(self.school_filter)
+        filter_layout2.addStretch()
+        layout.addLayout(filter_layout2)
+        
         # 模板列表
-        group = QGroupBox('模板列表')
+        group = QGroupBox('📋 模板列表')
         group_layout = QVBoxLayout(group)
         
         self.template_list = QListWidget()
         self.template_list.currentItemChanged.connect(self.on_template_selected)
+        self.template_list.itemDoubleClicked.connect(self.on_template_double_clicked)
         group_layout.addWidget(self.template_list)
         
         layout.addWidget(group)
@@ -108,21 +145,15 @@ class TemplateEditorDialog(QDialog):
         basic_page = self.create_basic_page()
         self.tabs.addTab(basic_page, '📋 基本信息')
         
-        # 格式配置页
-        format_page = self.create_format_page()
-        self.tabs.addTab(format_page, '⚙️ 格式配置')
+        # 格式预览页
+        format_page = self.create_format_preview_page()
+        self.tabs.addTab(format_page, '📐 格式预览')
         
-        # 封面配置页
+        # 封面声明页
         cover_page = self.create_cover_page()
-        self.tabs.addTab(cover_page, '📘 封面配置')
+        self.tabs.addTab(cover_page, '📘 封面声明')
         
         layout.addWidget(self.tabs)
-        
-        # 保存按钮
-        save_btn = QPushButton('💾 保存模板')
-        save_btn.setStyleSheet('background-color: #667eea; color: white; padding: 10px; font-size: 14px; font-weight: bold;')
-        save_btn.clicked.connect(self.save_template)
-        layout.addWidget(save_btn)
         
         return panel
     
@@ -136,59 +167,62 @@ class TemplateEditorDialog(QDialog):
         # 模板名称
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText('输入模板名称')
-        layout.addRow('模板名称:', self.name_edit)
+        layout.addRow('模板名称*:', self.name_edit)
         
         # 适用学校
         self.school_edit = QLineEdit()
-        self.school_edit.setPlaceholderText('例如：XX 大学')
+        self.school_edit.setPlaceholderText('例如：清华大学')
         layout.addRow('适用学校:', self.school_edit)
         
         # 模板类型
         self.type_combo = QComboBox()
-        self.type_combo.addItem('学位论文', 'thesis')
-        self.type_combo.addItem('期刊论文', 'paper')
-        self.type_combo.addItem('通用模板', 'general')
+        self.type_combo.addItems(['自定义', '学位论文', '期刊论文', '会议论文'])
         layout.addRow('模板类型:', self.type_combo)
+        
+        # 版本号
+        self.version_edit = QLineEdit()
+        self.version_edit.setText('1.0')
+        self.version_edit.setPlaceholderText('例如：1.0')
+        layout.addRow('版本号:', self.version_edit)
+        
+        # 作者/来源
+        self.author_edit = QLineEdit()
+        self.author_edit.setPlaceholderText('模板作者或来源')
+        layout.addRow('作者/来源:', self.author_edit)
+        
+        # 标签
+        self.tags_edit = QLineEdit()
+        self.tags_edit.setPlaceholderText('用逗号分隔，例如：清华,论文,2024')
+        layout.addRow('标签:', self.tags_edit)
         
         # 描述
         self.desc_edit = QTextEdit()
-        self.desc_edit.setMaximumHeight(100)
+        self.desc_edit.setMaximumHeight(80)
         self.desc_edit.setPlaceholderText('模板描述...')
         layout.addRow('模板描述:', self.desc_edit)
         
-        layout.addRow(QWidget())  # 空白行
-        
         return page
     
-    def create_format_page(self):
-        """创建格式配置页"""
+    def create_format_preview_page(self):
+        """创建格式预览页"""
         page = QWidget()
         layout = QVBoxLayout(page)
         
-        info_label = QLabel('💡 提示：格式配置使用全局格式化配置，点击"使用全局配置"按钮即可')
-        info_label.setStyleSheet('color: #666; padding: 10px; background-color: #f0f0f0; border-radius: 5px;')
-        layout.addWidget(info_label)
-        
-        use_global_btn = QPushButton('📋 使用全局格式化配置')
-        use_global_btn.clicked.connect(self.use_global_format)
-        layout.addWidget(use_global_btn)
-        
-        layout.addStretch()
+        self.format_preview = QTextEdit()
+        self.format_preview.setReadOnly(True)
+        self.format_preview.setPlaceholderText('选择模板后可预览提取的格式信息...')
+        layout.addWidget(self.format_preview)
         
         return page
     
     def create_cover_page(self):
-        """创建封面配置页"""
+        """创建封面声明页"""
         page = QWidget()
         layout = QVBoxLayout(page)
         
-        info_label = QLabel('💡 提示：封面配置使用封面配置器，点击"打开封面配置器"按钮')
+        info_label = QLabel('💡 封面和声明页配置可在主界面的"封面声明配置"中进行')
         info_label.setStyleSheet('color: #666; padding: 10px; background-color: #f0f0f0; border-radius: 5px;')
         layout.addWidget(info_label)
-        
-        open_cover_btn = QPushButton('📘 打开封面配置器')
-        open_cover_btn.clicked.connect(self.open_cover_config)
-        layout.addWidget(open_cover_btn)
         
         layout.addStretch()
         
@@ -198,164 +232,342 @@ class TemplateEditorDialog(QDialog):
         """加载模板列表"""
         self.template_list.clear()
         
-        templates = self.editor.list_templates()
+        # 更新学校筛选下拉框
+        schools = set()
+        for t in self.template_manager.templates.values():
+            if t.school:
+                schools.add(t.school)
+        self.school_filter.blockSignals(True)
+        current = self.school_filter.currentText()
+        self.school_filter.clear()
+        self.school_filter.addItem('全部学校')
+        self.school_filter.addItems(sorted(schools))
+        if current in schools:
+            self.school_filter.setCurrentText(current)
+        self.school_filter.blockSignals(False)
+        
+        # 加载模板
+        templates = list(self.template_manager.templates.values())
+        templates.sort(key=lambda t: t.created_at, reverse=True)
         
         for template in templates:
-            item_text = f"{template['name']}"
-            if template.get('school'):
-                item_text += f" - {template['school']}"
-            
-            item = QListWidgetItem(item_text)
-            item.setData(Qt.UserRole, template['id'])
-            item.setToolTip(f"创建时间：{template.get('created_at', 'N/A')}\n类型：{template.get('type', 'general')}")
-            self.template_list.addItem(item)
+            self.add_template_to_list(template)
         
         # 更新统计
         self.count_label.setText(f'模板数：{len(templates)}')
+    
+    def add_template_to_list(self, template: Template):
+        """添加模板到列表"""
+        item_text = f"{template.template_name}"
+        if template.school:
+            item_text += f" [{template.school}]"
+        if template.template_type:
+            item_text += f" ({template.template_type})"
+        
+        item = QListWidgetItem(item_text)
+        item.setData(Qt.UserRole, template.template_id)
+        
+        # 设置提示
+        tips = []
+        tips.append(f"ID: {template.template_id}")
+        tips.append(f"创建: {template.created_at[:10] if template.created_at else 'N/A'}")
+        if template.school:
+            tips.append(f"学校: {template.school}")
+        if template.tags:
+            tips.append(f"标签: {', '.join(template.tags)}")
+        if template.author:
+            tips.append(f"作者: {template.author}")
+        item.setToolTip('\n'.join(tips))
+        
+        self.template_list.addItem(item)
+    
+    def filter_templates(self):
+        """筛选模板"""
+        search_text = self.search_edit.text().lower()
+        type_filter = self.type_filter.currentText()
+        school_filter = self.school_filter.currentText()
+        
+        self.template_list.clear()
+        
+        for template in self.template_manager.templates.values():
+            # 搜索筛选
+            if search_text and search_text not in template.template_name.lower():
+                if template.school and search_text not in template.school.lower():
+                    continue
+            
+            # 类型筛选
+            if type_filter != '全部类型' and template.template_type != type_filter:
+                continue
+            
+            # 学校筛选
+            if school_filter != '全部学校' and template.school != school_filter:
+                continue
+            
+            self.add_template_to_list(template)
     
     def on_template_selected(self, current, previous):
         """模板选择事件"""
         if not current:
             self.current_template_id = None
-            self.current_template_data = None
+            self.current_template = None
             self.tabs.setEnabled(False)
+            self.clear_form()
             return
         
         template_id = current.data(Qt.UserRole)
         self.current_template_id = template_id
+        self.current_template = self.template_manager.get_template(template_id)
         
-        # 加载模板数据
-        template_data = self.editor.load_template(template_id)
-        
-        if template_data:
-            self.current_template_data = template_data
-            self.load_template_to_ui(template_data)
+        if self.current_template:
+            self.load_template_to_ui(self.current_template)
             self.tabs.setEnabled(True)
     
-    def load_template_to_ui(self, template_data):
+    def on_template_double_clicked(self, item):
+        """双击模板"""
+        self.accept()
+    
+    def load_template_to_ui(self, template: Template):
         """加载模板数据到 UI"""
-        # 基本信息
-        self.name_edit.setText(template_data.get('name', ''))
-        self.school_edit.setText(template_data.get('school', ''))
-        self.desc_edit.setPlainText(template_data.get('description', ''))
+        self.name_edit.setText(template.template_name)
+        self.school_edit.setText(template.school or '')
+        self.type_combo.setCurrentText(template.template_type or '自定义')
+        self.version_edit.setText(template.version or '1.0')
+        self.author_edit.setText(template.author or '')
+        self.tags_edit.setText(', '.join(template.tags) if template.tags else '')
+        self.desc_edit.setPlainText(template.description or '')
         
-        # 模板类型
-        template_type = template_data.get('type', 'general')
-        index = self.type_combo.findData(template_type)
-        if index >= 0:
-            self.type_combo.setCurrentIndex(index)
+        # 加载格式预览
+        self.load_format_preview(template)
+    
+    def load_format_preview(self, template: Template):
+        """加载格式预览"""
+        preview = []
+        preview.append(f"📄 模板名称: {template.template_name}")
+        if template.school:
+            preview.append(f"🏫 学校: {template.school}")
+        preview.append(f"📁 类型: {template.template_type}")
+        preview.append(f"🏷️ 标签: {', '.join(template.tags) if template.tags else '无'}")
+        preview.append(f"👤 作者: {template.author or '未知'}")
+        preview.append(f"📌 版本: {template.version}")
+        preview.append("")
+        
+        if template.rules:
+            format_info = template.rules.get('format_info', {})
+            if format_info:
+                preview.append("=== 格式信息 ===")
+                for key, value in format_info.items():
+                    preview.append(f"  {key}: {value}")
+            
+            format_details = template.rules.get('format_details', [])
+            if format_details:
+                preview.append(f"\n=== 提取的样式数: {len(format_details)} ===")
+                for detail in format_details[:10]:  # 只显示前10个
+                    preview.append(f"  • {detail.get('element_type', 'unknown')}: {detail.get('font_name', '')} {detail.get('font_size', '')}pt")
+                if len(format_details) > 10:
+                    preview.append(f"  ... 还有 {len(format_details) - 10} 个样式")
+        
+        if template.source_file:
+            preview.append(f"\n📂 源文件: {template.source_file}")
+        
+        self.format_preview.setPlainText('\n'.join(preview))
+    
+    def clear_form(self):
+        """清空表单"""
+        self.name_edit.clear()
+        self.school_edit.clear()
+        self.type_combo.setCurrentIndex(0)
+        self.version_edit.setText('1.0')
+        self.author_edit.clear()
+        self.tags_edit.clear()
+        self.desc_edit.clear()
+        self.format_preview.clear()
+    
+    def upload_docx_smart(self):
+        """上传标准论文 - 智能识别"""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            '选择标准论文文件（系统将自动识别格式）',
+            '',
+            'Word 文档 (*.docx)'
+        )
+        
+        if not file_path:
+            return
+        
+        # 显示进度
+        progress = QProgressDialog('正在识别论文格式...', '取消', 0, 100, self)
+        progress.setWindowTitle('智能识别')
+        progress.setModal(True)
+        progress.show()
+        
+        try:
+            progress.setValue(30)
+            
+            # 智能创建模板
+            template = self.template_manager.create_template_from_docx(file_path)
+            
+            progress.setValue(80)
+            
+            if template:
+                progress.setValue(100)
+                progress.close()
+                
+                # 询问用户是否编辑
+                reply = QMessageBox.question(
+                    self,
+                    '识别成功',
+                    f'✅ 模板「{template.template_name}」创建成功！\n\n'
+                    f'学校：{template.school or "未识别"}\n'
+                    f'类型：{template.template_type}\n'
+                    f'提取样式：{len(template.rules.get("format_details", []))} 种\n\n'
+                    f'是否现在编辑模板信息？',
+                    QMessageBox.Yes | QMessageBox.No
+                )
+                
+                if reply == QMessageBox.Yes:
+                    # 选中新创建的模板
+                    self.load_templates()
+                    for i in range(self.template_list.count()):
+                        item = self.template_list.item(i)
+                        if item.data(Qt.UserRole) == template.template_id:
+                            self.template_list.setCurrentItem(item)
+                            self.name_edit.setFocus()
+                            break
+                else:
+                    self.load_templates()
+            else:
+                progress.close()
+                QMessageBox.warning(self, '识别失败', '无法从文件识别格式，请检查文件是否有效。')
+        
+        except Exception as e:
+            progress.close()
+            QMessageBox.critical(self, '错误', f'识别过程出错：{e}')
     
     def create_new_template(self):
         """创建新模板"""
-        # 创建默认模板
-        template_id = self.editor.create_template(
-            name='新模板',
-            description='新创建的模板',
+        from datetime import datetime
+        
+        template_id = f"manual_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        
+        template = Template(
+            template_id=template_id,
+            template_name='新模板',
+            template_type='自定义',
+            description='',
+            rules={},
             school='',
-            template_type='general'
+            tags=[],
+            version='1.0',
+            author='',
+            source_file=''
         )
         
-        if template_id:
-            # 重新加载列表
-            self.load_templates()
-            
-            # 选中新模板
-            for i in range(self.template_list.count()):
-                item = self.template_list.item(i)
-                if item.data(Qt.UserRole) == template_id:
-                    self.template_list.setCurrentItem(item)
-                    break
-            
-            # 聚焦到名称编辑框
-            self.name_edit.setFocus()
-            self.name_edit.selectAll()
-    
-    def delete_template(self):
-        """删除模板"""
-        if not self.current_template_id:
-            QMessageBox.warning(self, '警告', '请先选择要删除的模板')
-            return
+        self.template_manager.add_template(template)
+        self.load_templates()
         
-        # 确认删除
-        reply = QMessageBox.question(
-            self,
-            '确认删除',
-            f'确定要删除模板"{self.current_template_data.get("name", "")}"吗？',
-            QMessageBox.Yes | QMessageBox.No
-        )
+        # 选中新模板
+        for i in range(self.template_list.count()):
+            item = self.template_list.item(i)
+            if item.data(Qt.UserRole) == template_id:
+                self.template_list.setCurrentItem(item)
+                break
         
-        if reply == QMessageBox.Yes:
-            if self.editor.delete_template(self.current_template_id):
-                self.current_template_id = None
-                self.current_template_data = None
-                self.tabs.setEnabled(False)
-                self.load_templates()
-                QMessageBox.information(self, '成功', '模板已删除')
-    
-    def export_template(self):
-        """导出模板"""
-        if not self.current_template_id:
-            QMessageBox.warning(self, '警告', '请先选择要导出的模板')
-            return
-        
-        # 选择保存位置
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            '导出模板',
-            '',
-            '模板文件 (*.json)'
-        )
-        
-        if file_path:
-            if self.editor.export_template(self.current_template_id, file_path):
-                QMessageBox.information(self, '成功', '模板已导出')
+        self.name_edit.setFocus()
+        self.name_edit.selectAll()
     
     def import_template(self):
-        """导入模板"""
-        # 选择文件
+        """导入模板（JSON文件）"""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             '导入模板',
             '',
-            '模板文件 (*.json)'
+            'JSON 模板 (*.json)'
         )
         
-        if file_path:
-            template_id = self.editor.import_template(file_path)
-            if template_id:
+        if not file_path:
+            return
+        
+        try:
+            template = self.template_manager.import_template(file_path)
+            if template:
                 self.load_templates()
-                QMessageBox.information(self, '成功', '模板已导入')
+                QMessageBox.information(self, '成功', f'模板「{template.template_name}」导入成功！')
+            else:
+                QMessageBox.warning(self, '失败', '模板导入失败，请检查文件格式。')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'导入失败：{e}')
     
-    def save_template(self):
-        """保存模板"""
+    def export_template(self):
+        """导出模板"""
+        if not self.current_template_id:
+            QMessageBox.warning(self, '提示', '请先选择要导出的模板。')
+            return
+        
+        default_name = f"{self.current_template.template_name}.json"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            '导出模板',
+            default_name,
+            'JSON 模板 (*.json)'
+        )
+        
+        if not file_path:
+            return
+        
+        try:
+            if self.template_manager.export_template(self.current_template_id, file_path):
+                QMessageBox.information(self, '成功', f'模板已导出至：{file_path}')
+            else:
+                QMessageBox.warning(self, '失败', '模板导出失败。')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'导出失败：{e}')
+    
+    def delete_template(self):
+        """删除模板"""
+        if not self.current_template_id:
+            QMessageBox.warning(self, '提示', '请先选择要删除的模板。')
+            return
+        
+        reply = QMessageBox.question(
+            self,
+            '确认删除',
+            f'确定要删除模板「{self.current_template.template_name}」吗？',
+            QMessageBox.Yes | QMessageBox.No
+        )
+        
+        if reply == QMessageBox.Yes:
+            if self.template_manager.delete_template(self.current_template_id):
+                self.current_template_id = None
+                self.current_template = None
+                self.tabs.setEnabled(False)
+                self.clear_form()
+                self.load_templates()
+                QMessageBox.information(self, '成功', '模板已删除')
+    
+    def save_current_template(self):
+        """保存当前模板"""
         if not self.current_template_id:
             return
         
-        # 更新模板数据
-        self.current_template_data['name'] = self.name_edit.text()
-        self.current_template_data['school'] = self.school_edit.text()
-        self.current_template_data['description'] = self.desc_edit.toPlainText()
-        self.current_template_data['type'] = self.type_combo.currentData()
-        
-        # 保存
-        if self.editor.save_template(self.current_template_id, self.current_template_data):
-            QMessageBox.information(self, '成功', '模板已保存')
-            self.load_templates()
+        try:
+            # 更新模板数据
+            self.current_template.template_name = self.name_edit.text() or '未命名'
+            self.current_template.school = self.school_edit.text()
+            self.current_template.template_type = self.type_combo.currentText()
+            self.current_template.version = self.version_edit.text() or '1.0'
+            self.current_template.author = self.author_edit.text()
+            self.current_template.tags = [t.strip() for t in self.tags_edit.text().split(',') if t.strip()]
+            self.current_template.description = self.desc_edit.toPlainText()
+            
+            # 保存
+            if self.template_manager.update_template_full(self.current_template):
+                self.load_templates()
+                QMessageBox.information(self, '成功', '模板已保存')
+            else:
+                QMessageBox.warning(self, '失败', '模板保存失败。')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'保存失败：{e}')
     
-    def use_global_format(self):
-        """使用全局格式配置"""
-        QMessageBox.information(
-            self,
-            '使用全局配置',
-            '请在主界面打开"格式化配置"对话框进行设置。\n\n'
-            '模板会自动使用最新的格式化配置。'
-        )
-    
-    def open_cover_config(self):
-        """打开封面配置器"""
-        QMessageBox.information(
-            self,
-            '封面配置',
-            '请在主界面打开"封面和声明页配置"对话框进行设置。\n\n'
-            '配置完成后，可以在模板中引用。'
-        )
+    def get_selected_template(self):
+        """获取选中的模板"""
+        return self.current_template

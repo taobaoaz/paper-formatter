@@ -280,13 +280,24 @@ class TemplateManager:
             print(f"添加模板失败: {e}")
             return False
     
-    def update_template(self, template_id: str, rules: Dict[str, Any]) -> bool:
+    def update_template(self, template_id: str, rules: Dict[str, Any] = None) -> bool:
+        """更新模板（仅更新 rules）"""
         template = self.templates.get(template_id)
         if not template:
             return False
         
-        template.rules.update(rules)
+        if rules:
+            template.rules.update(rules)
         template.updated_at = datetime.now().isoformat()
+        self._save_template(template)
+        return True
+    
+    def update_template_full(self, template: 'Template') -> bool:
+        """完整更新模板"""
+        if template.template_id not in self.templates:
+            return False
+        template.updated_at = datetime.now().isoformat()
+        self.templates[template.template_id] = template
         self._save_template(template)
         return True
     
