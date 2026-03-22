@@ -186,6 +186,13 @@ class PaperFormatterMainWindow(QMainWindow):
         
         toolbar.addSeparator()
         
+        # 更新
+        update_action = QAction('🔄 检查更新', self)
+        update_action.triggered.connect(self.on_check_update)
+        toolbar.addAction(update_action)
+        
+        toolbar.addSeparator()
+        
         # 帮助
         help_action = QAction('❓ 帮助', self)
         help_action.triggered.connect(self.on_help)
@@ -715,6 +722,14 @@ class PaperFormatterMainWindow(QMainWindow):
         """导出模板"""
         QMessageBox.information(self, '提示', '导出模板功能开发中...')
     
+    def on_check_update(self):
+        """检查更新"""
+        try:
+            from auto_updater import check_for_updates
+            check_for_updates(self)
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'检查更新失败：{e}')
+    
     def on_help(self):
         """帮助"""
         help_path = os.path.join(os.path.dirname(__file__), '用户使用手册.md')
@@ -725,10 +740,13 @@ class PaperFormatterMainWindow(QMainWindow):
     
     def on_about(self):
         """关于"""
+        from auto_updater import AutoUpdater
+        updater = AutoUpdater()
+        version = updater.get_current_version()
         QMessageBox.about(
             self,
             '关于论文排版优化器',
-            '<h2>论文排版优化器 v2.0</h2>'
+            f'<h2>论文排版优化器 v{version}</h2>'
             '<p>专业的学术论文格式化工具</p>'
             '<p>开发小助手 · 严谨专业版</p>'
             '<p>© 2024 All Rights Reserved</p>'
