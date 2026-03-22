@@ -701,15 +701,79 @@ class TemplateEditorDialog(QDialog):
 
     def submit_template_to_repo(self):
         """提交模板到 GitHub 仓库"""
-        if not self.current_template_id:
-            QMessageBox.warning(self, '提示', '请先选择要提交的模板。')
-            return
-
-        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QLineEdit
+        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QLineEdit, QFileDialog
         from PyQt5.QtCore import QUrl
         from PyQt5.QtGui import QGuiApplication
 
-        template = self.current_template
+        # 先让用户选择：提交已有模板 还是 上传新文件
+        choice_dialog = QDialog(self)
+        choice_dialog.setWindowTitle('📤 提交模板')
+        choice_dialog.setMinimumSize(400, 200)
+        layout = QVBoxLayout(choice_dialog)
+
+        info = QLabel('请选择提交方式：')
+        info.setStyleSheet('font-size: 14px; font-weight: bold;')
+        layout.addWidget(info)
+
+        btn1 = QPushButton('📄 提交已有模板（从列表选择）')
+        btn1.setStyleSheet('padding: 15px; background-color: #667eea; color: white;')
+
+        btn2 = QPushButton('📝 上传新文件（创建并提交）')
+        btn2.setStyleSheet('padding: 15px; background-color: #4CAF50; color: white;')
+
+        layout.addWidget(btn1)
+        layout.addWidget(btn2)
+
+        template = None
+
+        def on_choice1():
+            choice_dialog.accept()
+            if not self.current_template_id:
+                QMessageBox.warning(self, '提示', '请先选择一个模板。')
+                return
+            template = self.current_template
+            self._do_submit_template(template)
+
+        def on_choice2():
+            choice_dialog.accept()
+            # 上传新文件
+            file_path, _ = QFileDialog.getOpenFileName(
+                self,
+                '选择论文文件（系统将自动识别格式）',
+                '',
+                'Word 文档 (*.docx)'
+            )
+            if not file_path:
+                return
+
+            # 智能创建模板
+            progress = QProgressDialog('正在识别格式...', '取消', 0, 100, self)
+            progress.setModal(True)
+            progress.show()
+
+            try:
+                from datetime import datetime
+                template = self.template_manager.create_template_from_docx(file_path)
+                progress.close()
+                if template:
+                    self.load_templates()
+                    self._do_submit_template(template)
+                else:
+                    QMessageBox.warning(self, '失败', '无法识别文件格式')
+            except Exception as e:
+                progress.close()
+                QMessageBox.critical(self, '错误', f'识别失败：{e}')
+
+        btn1.clicked.connect(on_choice1)
+        btn2.clicked.connect(on_choice2)
+
+        choice_dialog.exec_()
+
+    def _do_submit_template(self, template):
+        """执行提交模板的UI"""
+        from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QLineEdit
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QGuiApplication
 
         dialog = QDialog(self)
         dialog.setWindowTitle(f'📤 提交模板 - {template.template_name}')
