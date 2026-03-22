@@ -1,4 +1,4 @@
-# Paper Formatter 🎓
+﻿# Paper Formatter 馃帗
 
 [![Build Status](https://github.com/taobaoaz/paper-formatter/actions/workflows/build-windows.yml/badge.svg)](https://github.com/taobaoaz/paper-formatter/actions/workflows/build-windows.yml)
 [![Test Status](https://github.com/taobaoaz/paper-formatter/actions/workflows/test.yml/badge.svg)](https://github.com/taobaoaz/paper-formatter/actions/workflows/test.yml)
@@ -10,37 +10,37 @@
 
 A professional academic paper formatting tool that helps researchers and students format their papers with ease. Supports Chinese and English documents with advanced formatting features.
 
-**📚 Documentation:** [https://taobaoaz.github.io/paper-formatter/](https://taobaoaz.github.io/paper-formatter/)
+**馃摎 Documentation:** [https://taobaoaz.github.io/paper-formatter/](https://taobaoaz.github.io/paper-formatter/)
 
-## ✨ Features
+## 鉁?Features
 
-### 📘 Cover and Declaration Page Configuration
+### 馃摌 Cover and Declaration Page Configuration
 - Visual configuration interface
 - Upload Word templates
 - Select cover and declaration pages
 - Save/load configurations
 
-### 📄 Template Page Selection
+### 馃搫 Template Page Selection
 - Pre-built templates for various paper formats
 - Custom template support
 - Easy template switching
 
-### 📝 Document Formatting
+### 馃摑 Document Formatting
 - One-click formatting
 - Support for multiple document formats
 - Batch processing capability
 
-### 📚 Reference Management
+### 馃摎 Reference Management
 - Multiple citation styles support
 - Automatic bibliography generation
 - Reference formatting tools
 
-### 🤖 AI Recognition
+### 馃 AI Recognition
 - Automatic format recognition
 - Smart suggestions for formatting
 - Learning-based improvements
 
-### 🔤 Font Management (v2.2.2+)
+### 馃敜 Font Management (v2.2.3+)
 - Online font search and download
 - Chinese font priority search
 - Multi-threaded font package downloads
@@ -48,18 +48,18 @@ A professional academic paper formatting tool that helps researchers and student
 - Automatic font installation
 - Cross-platform support (Windows/macOS/Linux)
 
-### 📦 Auto Backup (v2.1.8+)
+### 馃摝 Auto Backup (v2.1.8+)
 - Automatic backup manager (configurable intervals)
 - Smart cleanup strategies (importance/recent/time-based)
 - Snapshot importance marking
 
-### 🗂️ Document State Snapshot (v2.1.5+)
+### 馃梻锔?Document State Snapshot (v2.1.5+)
 - Document state capture and restoration
 - Configuration snapshots
 - Snapshot management UI with keyboard shortcuts
 - Automatic snapshot creation on document open and before formatting
 
-## 🚀 Quick Start
+## 馃殌 Quick Start
 
 ### Installation
 
@@ -94,20 +94,20 @@ chmod +x paper-formatter-v2.2.3-x86_64.AppImage
 3. **Format Document**: Click "Format" to apply formatting
 4. **Save Result**: Save the formatted document
 
-## 📖 Documentation
+## 馃摉 Documentation
 
 Comprehensive documentation is available at: [https://taobaoaz.github.io/paper-formatter/](https://taobaoaz.github.io/paper-formatter/)
 
 ### Documentation Sections:
-- 📋 [Installation Guide](https://taobaoaz.github.io/paper-formatter/installation) - Detailed installation instructions for all platforms
-- 🚀 Quick Start - Get started in minutes
-- 📚 User Guide - Complete user manual
-- 🔧 Development Guide - For contributors and developers
-- 📝 API Reference - Technical documentation
-- ❓ FAQ - Frequently Asked Questions
-- 📋 Changelog - Version history and release notes
+- 馃搵 [Installation Guide](https://taobaoaz.github.io/paper-formatter/installation) - Detailed installation instructions for all platforms
+- 馃殌 Quick Start - Get started in minutes
+- 馃摎 User Guide - Complete user manual
+- 馃敡 Development Guide - For contributors and developers
+- 馃摑 API Reference - Technical documentation
+- 鉂?FAQ - Frequently Asked Questions
+- 馃搵 Changelog - Version history and release notes
 
-## 🛠️ Development
+## 馃洜锔?Development
 
 ### Prerequisites
 - Python 3.8+
@@ -167,30 +167,30 @@ pyinstaller --onefile --windowed \
   ./core/main.py
 ```
 
-## 📁 Project Structure
+## 馃搧 Project Structure
 
 ```
 paper-formatter/
-├── .github/              # GitHub Actions workflows
-├── core/                 # Core application logic
-├── modules/              # Feature modules
-├── launcher/            # Launcher scripts and requirements
-├── templates/           # Document templates
-├── releases/            # Release notes (organized)
-├── docs/               # GitHub Pages documentation
-├── tests/              # Test files
-├── installer/          # Installer resources
-├── .flake8             # Code style configuration
-├── .pre-commit-config.yaml # Pre-commit hooks
-├── CHANGELOG.md        # Version history
-├── CONTRIBUTING.md     # Contribution guidelines
-├── DEVELOPMENT.md      # Development guide
-├── LICENSE             # MIT License
-├── README.md           # Project documentation (this file)
-└── README_简化版.md    # Simplified Chinese README
+鈹溾攢鈹€ .github/              # GitHub Actions workflows
+鈹溾攢鈹€ core/                 # Core application logic
+鈹溾攢鈹€ modules/              # Feature modules
+鈹溾攢鈹€ launcher/            # Launcher scripts and requirements
+鈹溾攢鈹€ templates/           # Document templates
+鈹溾攢鈹€ releases/            # Release notes (organized)
+鈹溾攢鈹€ docs/               # GitHub Pages documentation
+鈹溾攢鈹€ tests/              # Test files
+鈹溾攢鈹€ installer/          # Installer resources
+鈹溾攢鈹€ .flake8             # Code style configuration
+鈹溾攢鈹€ .pre-commit-config.yaml # Pre-commit hooks
+鈹溾攢鈹€ CHANGELOG.md        # Version history
+鈹溾攢鈹€ CONTRIBUTING.md     # Contribution guidelines
+鈹溾攢鈹€ DEVELOPMENT.md      # Development guide
+鈹溾攢鈹€ LICENSE             # MIT License
+鈹溾攢鈹€ README.md           # Project documentation (this file)
+鈹斺攢鈹€ README_绠€鍖栫増.md    # Simplified Chinese README
 ```
 
-## 🤝 Contributing
+## 馃 Contributing
 
 We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
 
@@ -207,17 +207,17 @@ We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) f
 - Update documentation as needed
 - Use descriptive commit messages
 
-## 📄 License
+## 馃搫 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 📞 Support
+## 馃摓 Support
 
 - **Issues**: [GitHub Issues](https://github.com/taobaoaz/paper-formatter/issues)
 - **Documentation**: [GitHub Pages](https://taobaoaz.github.io/paper-formatter/)
 - **Releases**: [GitHub Releases](https://github.com/taobaoaz/paper-formatter/releases)
 
-## 🙏 Acknowledgments
+## 馃檹 Acknowledgments
 
 - Thanks to all contributors and users
 - Built with Python and PyQt5
@@ -226,5 +226,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Development Assistant · Rigorous Professional Edition**  
-**© 2024 All Rights Reserved**
+**Development Assistant 路 Rigorous Professional Edition**  
+**漏 2024 All Rights Reserved**

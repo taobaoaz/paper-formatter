@@ -20,7 +20,7 @@ class AutoUpdater:
     """自动更新器"""
     
     def __init__(self):
-        self.current_version = "2.0.0"
+        self.current_version = "2.2.3"
         self.repo_owner = "taobaoaz"
         self.repo_name = "paper-formatter"
         self.api_url = f"https://api.github.com/repos/{self.repo_owner}/{self.repo_name}/releases/latest"
