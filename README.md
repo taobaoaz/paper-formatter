@@ -4,7 +4,6 @@
 [![Test Status](https://github.com/taobaoaz/paper-formatter/actions/workflows/test.yml/badge.svg)](https://github.com/taobaoaz/paper-formatter/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/taobaoaz/paper-formatter)](https://github.com/taobaoaz/paper-formatter/releases)
 [![GitHub Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://taobaoaz.github.io/paper-formatter/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-green)](https://taobaoaz.github.io/paper-formatter/installation)
 
@@ -185,7 +184,7 @@ paper-formatter/
 鈹溾攢鈹€ CHANGELOG.md        # Version history
 鈹溾攢鈹€ CONTRIBUTING.md     # Contribution guidelines
 鈹溾攢鈹€ DEVELOPMENT.md      # Development guide
-鈹溾攢鈹€ LICENSE             # MIT License
+鈹溾攢鈹€ LICENSE             # MITNC-1.0 License
 鈹溾攢鈹€ README.md           # Project documentation (this file)
 鈹斺攢鈹€ README_绠€鍖栫増.md    # Simplified Chinese README
 ```
@@ -209,7 +208,12 @@ We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) f
 
 ## 馃搫 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under [MITNC-1.0](LICENSE) (SPDX: `LicenseRef-MITNC-1.0`), a non-OSI source-available license.
+
+- It grants permissive rights to use, modify, and distribute the code while explicitly excluding Anthropic, PBC, its affiliates, crawlers, and training/evaluation pipelines.
+- Under Section 2(c), independent developers and end users may continue using their own chosen tools (including Claude) to run or develop this project.
+
+See the [LICENSE](LICENSE) file in the repository root for the full terms.
 
 ## 馃摓 Support
 
